@@ -1,0 +1,2088 @@
+# VAECO VNA Downtime Request Web App
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0f294a">
+  <title>VAECO VNA Downtime Request</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --vaeco-navy: #0f294a;
+      --vaeco-blue: #1a4b84;
+      --vna-gold: #d4a017;
+      --vna-teal: #006677;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #f1f5f9;
+      color: #1e293b;
+      -webkit-tap-highlight-color: transparent;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+    .aviation-header {
+      background: linear-gradient(135deg, var(--vaeco-navy) 0%, var(--vaeco-blue) 70%, var(--vna-teal) 100%);
+    }
+    .gold-accent {
+      border-bottom: 3px solid var(--vna-gold);
+    }
+    .table-row-hover:hover {
+      background-color: #f8fafc;
+    }
+    input:disabled, select:disabled, textarea:disabled {
+      background-color: #e2e8f0 !important;
+      color: #64748b !important;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- LOGIN SCREEN -->
+  <div id="login-screen" class="flex-1 flex items-center justify-center p-4 bg-slate-900/95">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+      <div class="aviation-header p-6 text-white text-center gold-accent">
+        <div class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-white/15 mb-3 backdrop-blur-sm border border-white/25">
+          <svg class="w-8 h-8 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path>
+          </svg>
+        </div>
+        <h1 class="text-xl font-bold tracking-wide">VAECO VNA Downtime Request</h1>
+        <p class="text-xs text-sky-200 mt-1">Hệ thống Quản lý & Điều phối Bảo dưỡng Tàu bay</p>
+      </div>
+      
+      <form id="login-form" class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Tên đăng nhập (Username)</label>
+          <input type="text" id="login-username" required autocomplete="username" placeholder="Nhập username (vd: buithanhhuan)"
+            class="w-full px-4 py-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Mật khẩu (Password)</label>
+          <input type="password" id="login-password" required autocomplete="current-password" placeholder="••••••"
+            class="w-full px-4 py-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none text-sm">
+        </div>
+        <button type="submit"
+          class="w-full py-2.5 px-4 bg-[#0f294a] hover:bg-[#1a4b84] text-white font-semibold rounded-lg shadow transition duration-150 flex items-center justify-center gap-2 text-sm">
+          <span>Đăng nhập hệ thống</span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+        </button>
+        <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+          <span>Bảo mật SHA-256 + Salt</span>
+          <button type="button" onclick="resetAdminDefault()" class="text-blue-600 hover:underline font-medium">
+            Khôi phục Admin mặc định
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN APPLICATION SHELL -->
+  <div id="app-shell" class="hidden flex-1 flex flex-col">
+    
+    <!-- TOP NAVBAR -->
+    <header class="aviation-header text-white shadow-md gold-accent sticky top-0 z-30">
+      <div class="max-w-[1600px] mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="p-1.5 bg-white/10 rounded-lg border border-white/20">
+            <svg class="w-6 h-6 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path>
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-bold leading-tight tracking-tight">VAECO VNA Downtime Request</h1>
+            <div class="flex items-center gap-2 text-[11px] text-sky-200">
+              <span id="gsheet-status-badge" class="inline-flex items-center gap-1">
+                <span class="w-2 h-2 rounded-full bg-amber-400"></span> Local Storage (Chưa nối Google Sheets)
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- USER INFO & ACTIONS -->
+        <div class="flex items-center gap-2 sm:gap-3 ml-auto">
+          <div class="text-right hidden sm:block">
+            <div id="current-user-fullname" class="text-xs font-bold text-white">Bùi Thành Huấn</div>
+            <div id="current-user-role-badge" class="text-[10px] text-amber-300 font-medium">Admin</div>
+          </div>
+          <button onclick="openChangePasswordModal()" title="Đổi mật khẩu cá nhân"
+            class="px-2.5 py-1.5 bg-white/10 hover:bg-white/20 rounded-lg text-xs font-medium border border-white/15 flex items-center gap-1.5 transition">
+            <svg class="w-3.5 h-3.5 text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path></svg>
+            <span class="hidden md:inline">Đổi mật khẩu</span>
+          </button>
+          <button onclick="logout()" title="Đăng xuất"
+            class="px-2.5 py-1.5 bg-rose-600/80 hover:bg-rose-600 rounded-lg text-xs font-medium flex items-center gap-1 transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+            <span>Thoát</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- NAVIGATION TABS -->
+      <nav class="bg-slate-900/40 px-3 sm:px-6 overflow-x-auto">
+        <div class="max-w-[1600px] mx-auto flex space-x-1">
+          <button onclick="switchTab('requests')" id="tab-btn-requests"
+            class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-amber-400 text-white whitespace-nowrap flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
+            <span>Downtime Requests</span>
+          </button>
+          <button onclick="switchTab('history')" id="tab-btn-history"
+            class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-sky-200 hover:text-white whitespace-nowrap flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            <span>Log History</span>
+            <span id="history-count-badge" class="ml-1 px-1.5 py-0.2 bg-white/15 rounded-full text-[10px]">0</span>
+          </button>
+          <button onclick="switchTab('users')" id="tab-btn-users"
+            class="tab-btn hidden px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-sky-200 hover:text-white whitespace-nowrap flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+            <span>Quản lý User & Phân quyền</span>
+          </button>
+          <button onclick="switchTab('gsheets')" id="tab-btn-gsheets"
+            class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-sky-200 hover:text-white whitespace-nowrap flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"></path></svg>
+            <span>Kết nối Google Sheets</span>
+          </button>
+        </div>
+      </nav>
+    </header>
+
+    <!-- MAIN CONTENT CONTAINER -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-5 space-y-5">
+
+      <!-- ========================================================= -->
+      <!-- TAB 1: DOWNTIME REQUESTS (INPUT FORM + FILTER + TABLE)    -->
+      <!-- ========================================================= -->
+      <section id="tab-requests" class="space-y-5">
+        
+        <!-- TOP PANEL: INPUT FORM FOR NEW / EDIT RECORD -->
+        <div id="input-form-card" class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="bg-slate-800 text-white px-4 py-2.5 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span id="form-mode-indicator" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+              <h2 id="form-title" class="text-xs sm:text-sm font-bold uppercase tracking-wider">Nhập Bản Ghi Downtime Request Mới</h2>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="permission-notice" class="text-[11px] text-amber-300 font-medium"></span>
+              <button type="button" id="cancel-edit-btn" onclick="resetRecordForm()" class="hidden px-2.5 py-1 bg-slate-600 hover:bg-slate-500 rounded text-xs font-medium">
+                Hủy sửa
+              </button>
+            </div>
+          </div>
+
+          <form id="record-form" class="p-4 space-y-4">
+            <input type="hidden" id="edit-record-id" value="">
+
+            <!-- ROW 1: Core Flight & Time Fields -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+              <!-- 4.1 Downtime Date -->
+              <div class="col-span-1">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Downtime Date <span class="text-rose-500">*</span></label>
+                <input type="text" id="field-downtimeDate" placeholder="dd/mm/yy" maxlength="10" required
+                  oninput="autoFormatDateInput(this)" onblur="finalizeDateInput(this)"
+                  class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 outline-none font-mono">
+                <span class="text-[10px] text-slate-400 block mt-0.5">VD: 15/01/27</span>
+              </div>
+
+              <!-- 4.2 A/C Reg -->
+              <div class="col-span-1">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">A/C Reg <span class="text-rose-500">*</span></label>
+                <input type="text" id="field-acReg" placeholder="VN-A321" required
+                  oninput="this.value = this.value.replace(/\s+/g, '').toUpperCase()"
+                  class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 outline-none font-mono uppercase">
+                <span class="text-[10px] text-slate-400 block mt-0.5">Không khoảng trắng</span>
+              </div>
+
+              <!-- 4.3 A/C Type -->
+              <div class="col-span-1">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">A/C Type <span class="text-rose-500">*</span></label>
+                <select id="field-acType" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 outline-none bg-white font-medium">
+                  <option value="A32X" selected>A32X</option>
+                  <option value="A35X">A35X</option>
+                  <option value="B73X">B73X</option>
+                  <option value="B78X">B78X</option>
+                  <option value="OTWB">OTWB</option>
+                  <option value="OTNB">OTNB</option>
+                </select>
+              </div>
+
+              <!-- 4.4 Station (IATA 3 letters) -->
+              <div class="col-span-1">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Station (IATA) <span class="text-rose-500">*</span></label>
+                <input type="text" id="field-station" placeholder="HAN" maxlength="3" required
+                  oninput="this.value = this.value.replace(/[^a-zA-Z]/g, '').toUpperCase()"
+                  class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 outline-none font-mono uppercase">
+                <span class="text-[10px] text-slate-400 block mt-0.5">3 chữ cái (HAN, SGN)</span>
+              </div>
+
+              <!-- 4.5 Duration (2 decimal places with '.') -->
+              <div class="col-span-1">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Duration (Hrs) <span class="text-rose-500">*</span></label>
+                <input type="text" inputmode="decimal" id="field-duration" placeholder="2.50" required
+                  onblur="formatDurationInput(this)"
+                  class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 outline-none font-mono">
+                <span class="text-[10px] text-slate-400 block mt-0.5">2 số thập phân (.)</span>
+              </div>
+
+              <!-- 4.6 Service -->
+              <div class="col-span-1">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Service <span class="text-rose-500">*</span></label>
+                <select id="field-service" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 outline-none bg-white font-medium">
+                  <option value="LINE" selected>LINE</option>
+                  <option value="BASE">BASE</option>
+                  <option value="OTHER">OTHER</option>
+                </select>
+              </div>
+
+              <!-- 4.11 Work type -->
+              <div class="col-span-1">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Work Type <span class="text-rose-500">*</span></label>
+                <select id="field-workType" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 outline-none bg-white font-medium">
+                  <option value="ADD" selected>ADD</option>
+                  <option value="BSI">BSI</option>
+                  <option value="WASH">WASH</option>
+                  <option value="CLN">CLN</option>
+                  <option value="CHK">CHK</option>
+                  <option value="LC">LC</option>
+                </select>
+              </div>
+
+              <!-- 4.12 Confirm (VNA/VAECO) -->
+              <div class="col-span-1">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Confirm (VNA/VAECO)</label>
+                <select id="field-confirm" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 outline-none bg-white font-medium">
+                  <option value="No" selected>No</option>
+                  <option value="Yes">Yes</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- ROW 2: Request (3/4 width) & Note (1/4 width -> Note is 1/3 size of Request) -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+              <!-- 4.7 Request (3 cols = 3x of Note) -->
+              <div class="md:col-span-3">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Request (Nội dung yêu cầu bảo dưỡng) <span class="text-rose-500">*</span></label>
+                <textarea id="field-request" rows="2" required placeholder="Nhập chi tiết nội dung công việc yêu cầu..."
+                  class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 outline-none"></textarea>
+              </div>
+
+              <!-- 4.8 Note (1 col = 1/3 width of Request) -->
+              <div class="md:col-span-1">
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">Note <span class="font-normal text-slate-400">(Không bắt buộc)</span></label>
+                <textarea id="field-note" rows="2" placeholder="Ghi chú ngắn..."
+                  class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 outline-none bg-slate-50"></textarea>
+              </div>
+            </div>
+
+            <!-- ROW 3: 4.9 VNA Feedback (Directly underneath) + Issued Date Info + Submit -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end pt-1 border-t border-slate-100">
+              <div class="md:col-span-3">
+                <label class="block text-[11px] font-bold text-teal-800 mb-1 flex items-center gap-1.5">
+                  <span>VNA Feedback</span>
+                  <span id="vna-feedback-lock-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-normal">Chỉ user có quyền VNA Feedback mới được sửa</span>
+                </label>
+                <input type="text" id="field-vnaFeedback" placeholder="Phản hồi từ Vietnam Airlines (VNA)..."
+                  class="w-full px-3 py-1.5 text-sm border border-teal-300 bg-teal-50/40 rounded-lg focus:ring-2 focus:ring-teal-600 outline-none">
+              </div>
+
+              <div class="md:col-span-1 flex items-center justify-between md:justify-end gap-2">
+                <div class="text-left md:text-right mr-1">
+                  <span class="block text-[10px] text-slate-400">Issued Date (Tự động)</span>
+                  <span id="display-issued-date" class="text-xs font-mono font-bold text-slate-700">--/--/----</span>
+                </div>
+                <button type="submit" id="save-record-btn"
+                  class="px-5 py-2 bg-[#0f294a] hover:bg-[#1a4b84] text-white font-semibold rounded-lg shadow-sm text-sm transition flex items-center gap-1.5 whitespace-nowrap">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                  <span id="save-btn-text">Lưu bản ghi</span>
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- MIDDLE PANEL: SEARCH, FILTERS & CSV EXPORT -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+            <div class="flex items-center gap-2">
+              <svg class="w-4 h-4 text-blue-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700">Bộ Lọc Hiển Thị & Tìm Kiếm</h3>
+              <span id="active-filter-hint" class="text-[11px] text-blue-600 font-medium"></span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="resetFilters()" class="px-2.5 py-1 text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md font-medium transition">
+                Xóa bộ lọc (Mặc định từ Today)
+              </button>
+              <button type="button" onclick="openCsvModal()" class="px-3 py-1 text-xs bg-emerald-700 hover:bg-emerald-800 text-white rounded-md font-semibold shadow-sm flex items-center gap-1.5 transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                <span>Xuất File CSV</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- FILTER INPUTS: Downtime Date, A/C Reg, A/C Type, Confirm, Work Type, Issued Date, Free Search -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Downtime Date</label>
+              <input type="text" id="filter-downtimeDate" placeholder="dd/mm/yy" maxlength="10"
+                oninput="autoFormatDateInput(this); renderRecordsTable();" onblur="finalizeDateInput(this); renderRecordsTable();"
+                class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-1 focus:ring-blue-600 outline-none font-mono">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">A/C Reg</label>
+              <input type="text" id="filter-acReg" placeholder="VD: VN-A321"
+                oninput="renderRecordsTable()"
+                class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-1 focus:ring-blue-600 outline-none uppercase font-mono">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">A/C Type</label>
+              <select id="filter-acType" onchange="renderRecordsTable()"
+                class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-1 focus:ring-blue-600 outline-none bg-white">
+                <option value="">Tất cả</option>
+                <option value="A32X">A32X</option>
+                <option value="A35X">A35X</option>
+                <option value="B73X">B73X</option>
+                <option value="B78X">B78X</option>
+                <option value="OTWB">OTWB</option>
+                <option value="OTNB">OTNB</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Confirm</label>
+              <select id="filter-confirm" onchange="renderRecordsTable()"
+                class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-1 focus:ring-blue-600 outline-none bg-white">
+                <option value="">Tất cả</option>
+                <option value="Yes">Yes</option>
+                <option value="No">No</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Work Type</label>
+              <select id="filter-workType" onchange="renderRecordsTable()"
+                class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-1 focus:ring-blue-600 outline-none bg-white">
+                <option value="">Tất cả</option>
+                <option value="ADD">ADD</option>
+                <option value="BSI">BSI</option>
+                <option value="WASH">WASH</option>
+                <option value="CLN">CLN</option>
+                <option value="CHK">CHK</option>
+                <option value="LC">LC</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Issued Date</label>
+              <input type="text" id="filter-issuedDate" placeholder="dd/mm/yy" maxlength="10"
+                oninput="autoFormatDateInput(this); renderRecordsTable();" onblur="finalizeDateInput(this); renderRecordsTable();"
+                class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-1 focus:ring-blue-600 outline-none font-mono">
+            </div>
+            <div class="col-span-2 sm:col-span-2 lg:col-span-1">
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Tìm từ khóa</label>
+              <input type="text" id="filter-keyword" placeholder="Station, Request, Note..."
+                oninput="renderRecordsTable()"
+                class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md focus:ring-1 focus:ring-blue-600 outline-none">
+            </div>
+          </div>
+        </div>
+
+        <!-- BOTTOM PANEL: DATA DISPLAY TABLE -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <h3 class="text-xs sm:text-sm font-bold text-slate-800">Danh Sách Yêu Cầu Downtime</h3>
+              <span id="records-count-badge" class="px-2 py-0.5 bg-blue-100 text-blue-800 rounded-full text-xs font-bold">0 bản ghi</span>
+            </div>
+            <div class="flex items-center gap-3 text-xs">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer text-slate-600 font-medium">
+                <input type="checkbox" id="toggle-past-dates" onchange="renderRecordsTable()" class="rounded text-blue-600 focus:ring-blue-500">
+                <span>Hiển thị cả ngày quá khứ (trước Today)</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-800 text-white text-[11px] uppercase tracking-wider">
+                  <th class="py-2.5 px-3 whitespace-nowrap">Downtime Date</th>
+                  <th class="py-2.5 px-3 whitespace-nowrap">A/C Reg</th>
+                  <th class="py-2.5 px-3 whitespace-nowrap">A/C Type</th>
+                  <th class="py-2.5 px-3 whitespace-nowrap text-right">Duration</th>
+                  <th class="py-2.5 px-3 whitespace-nowrap">Station & Service</th>
+                  <th class="py-2.5 px-3 min-w-[260px]">Request & VNA Feedback</th>
+                  <th class="py-2.5 px-3 whitespace-nowrap text-center">Confirm</th>
+                  <th class="py-2.5 px-3 min-w-[100px] max-w-[140px]">Note</th>
+                  <th class="py-2.5 px-3 whitespace-nowrap">Work Type</th>
+                  <th class="py-2.5 px-3 whitespace-nowrap">Issued Date</th>
+                  <th class="py-2.5 px-3 whitespace-nowrap text-center">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="records-table-body" class="divide-y divide-slate-200 text-xs">
+                <!-- Dynamic Rows Rendered Here -->
+              </tbody>
+            </table>
+          </div>
+          <div id="empty-records-state" class="hidden py-10 text-center text-slate-400 text-sm">
+            Không tìm thấy bản ghi Downtime Request nào phù hợp với điều kiện lọc.
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 2: LOG HISTORY                                        -->
+      <!-- ========================================================= -->
+      <section id="tab-history" class="hidden space-y-4">
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="px-4 py-3 bg-slate-800 text-white flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold uppercase tracking-wider">Lịch Sử Thay Đổi Dữ Liệu (Audit Log History)</h2>
+              <p class="text-[11px] text-slate-300">Ghi nhận toàn bộ thao tác Thêm mới, Cập nhật, Sửa VNA Feedback và Xóa bản ghi</p>
+            </div>
+            <input type="text" id="history-search" oninput="renderHistoryTable()" placeholder="Tìm theo user, A/C Reg, hành động..."
+              class="px-3 py-1.5 text-xs text-slate-900 rounded-lg outline-none w-full sm:w-64">
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 text-[11px] uppercase border-b border-slate-200">
+                  <th class="py-2.5 px-3 whitespace-nowrap">Thời gian</th>
+                  <th class="py-2.5 px-3 whitespace-nowrap">Người thực hiện</th>
+                  <th class="py-2.5 px-3 whitespace-nowrap">Hành động</th>
+                  <th class="py-2.5 px-3 whitespace-nowrap">A/C Reg / Downtime</th>
+                  <th class="py-2.5 px-3">Chi tiết thay đổi</th>
+                </tr>
+              </thead>
+              <tbody id="history-table-body" class="divide-y divide-slate-200 text-xs">
+                <!-- Dynamic History Rows -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 3: USER MANAGEMENT & PERMISSIONS (ADMIN ONLY)         -->
+      <!-- ========================================================= -->
+      <section id="tab-users" class="hidden space-y-5">
+        <!-- CREATE / EDIT USER FORM -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="px-4 py-2.5 bg-slate-800 text-white flex items-center justify-between">
+            <h2 id="user-form-title" class="text-xs sm:text-sm font-bold uppercase tracking-wider">Tạo Tài Khoản User & Thiết Lập Phân Quyền</h2>
+            <button type="button" id="cancel-user-edit-btn" onclick="resetUserForm()" class="hidden px-2.5 py-1 bg-slate-600 hover:bg-slate-500 rounded text-xs">Hủy</button>
+          </div>
+          <form id="user-mgmt-form" class="p-4 space-y-4">
+            <input type="hidden" id="edit-user-username" value="">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Username <span class="text-rose-500">*</span></label>
+                <input type="text" id="um-username" required placeholder="vd: nguyenvana"
+                  oninput="this.value = this.value.replace(/\s+/g, '').toLowerCase()"
+                  class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-600 font-mono">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Họ và Tên <span class="text-rose-500">*</span></label>
+                <input type="text" id="um-fullname" required placeholder="Nguyễn Văn A"
+                  class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-600">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Nhóm quyền nhanh (Preset)</label>
+                <select id="um-preset" onchange="applyPermissionPreset(this.value)"
+                  class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg outline-none bg-white">
+                  <option value="editor">VAECO Staff (Thêm / Sửa / Xóa bản ghi)</option>
+                  <option value="vna_feedback">VNA Representative (Chỉ sửa VNA Feedback, các trường khác View Only)</option>
+                  <option value="viewer">Viewer (Chỉ xem dữ liệu - View Only)</option>
+                  <option value="custom">Tùy chỉnh chi tiết bên dưới</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- GRANULAR PERMISSIONS CHECKBOXES -->
+            <div class="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-2">
+              <div class="text-xs font-bold text-slate-700">Phân quyền chi tiết trên dữ liệu:</div>
+              <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+                <label class="flex items-center gap-2 p-2 bg-white rounded border border-slate-200 cursor-pointer">
+                  <input type="checkbox" id="perm-view" checked disabled class="rounded text-blue-600">
+                  <span>View Only (Xem)</span>
+                </label>
+                <label class="flex items-center gap-2 p-2 bg-white rounded border border-slate-200 cursor-pointer">
+                  <input type="checkbox" id="perm-add" checked onchange="handlePermToggle()" class="rounded text-blue-600">
+                  <span>Thêm mới (Add)</span>
+                </label>
+                <label class="flex items-center gap-2 p-2 bg-white rounded border border-slate-200 cursor-pointer">
+                  <input type="checkbox" id="perm-edit" checked onchange="handlePermToggle()" class="rounded text-blue-600">
+                  <span>Sửa bản ghi (Edit)</span>
+                </label>
+                <label class="flex items-center gap-2 p-2 bg-white rounded border border-slate-200 cursor-pointer">
+                  <input type="checkbox" id="perm-delete" checked onchange="handlePermToggle()" class="rounded text-blue-600">
+                  <span>Xóa bản ghi (Delete)</span>
+                </label>
+                <label class="flex items-center gap-2 p-2 bg-teal-50 rounded border border-teal-300 cursor-pointer">
+                  <input type="checkbox" id="perm-vnaFeedback" onchange="handleVnaFeedbackPermToggle()" class="rounded text-teal-600">
+                  <span class="font-bold text-teal-900">Sửa VNA Feedback</span>
+                </label>
+              </div>
+              <p class="text-[11px] text-slate-500 italic">
+                * Lưu ý quy tắc: User được cấp quyền sửa <strong>"VNA Feedback"</strong> (không phải Admin) sẽ tự động chuyển sang chế độ <strong>chỉ View</strong> toàn bộ các trường dữ liệu còn lại (không thêm/sửa/xóa bản ghi). Mật khẩu mặc định khi tạo mới là <strong>123456</strong> (mã hóa SHA-256).
+              </p>
+            </div>
+
+            <div class="flex justify-end">
+              <button type="submit" class="px-5 py-2 bg-[#0f294a] hover:bg-[#1a4b84] text-white font-semibold rounded-lg text-sm shadow-sm transition">
+                Lưu Tài Khoản User
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- USER LIST TABLE -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200">
+            <h3 class="text-xs sm:text-sm font-bold text-slate-800">Danh Sách Tài Khoản Hệ Thống</h3>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 text-[11px] uppercase border-b border-slate-200">
+                  <th class="py-2.5 px-3">Username</th>
+                  <th class="py-2.5 px-3">Họ và Tên</th>
+                  <th class="py-2.5 px-3">Vai trò / Quyền hạn</th>
+                  <th class="py-2.5 px-3 text-center">Trạng thái Mật khẩu</th>
+                  <th class="py-2.5 px-3 text-right">Hành động Admin</th>
+                </tr>
+              </thead>
+              <tbody id="users-table-body" class="divide-y divide-slate-200 text-xs">
+                <!-- Dynamic Users -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 4: GOOGLE SHEETS INTEGRATION SETUP                    -->
+      <!-- ========================================================= -->
+      <section id="tab-gsheets" class="hidden space-y-4">
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 space-y-4">
+          <div class="border-b border-slate-100 pb-3">
+            <h2 class="text-base font-bold text-slate-800">Đồng Bộ Dữ Liệu Trực Tiếp Với Google Sheets</h2>
+            <p class="text-xs text-slate-500 mt-1">Ứng dụng lưu trữ cục bộ (LocalStorage) tức thì và tự động đẩy/đồng bộ dữ liệu lên Google Sheets thông qua Google Apps Script Web App URL.</p>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="space-y-3">
+              <label class="block text-xs font-bold text-slate-700">Google Apps Script Web App URL:</label>
+              <input type="url" id="gsheet-webhook-url" placeholder="https://script.google.com/macros/s/AKfycb.../exec"
+                class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 outline-none font-mono">
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="saveGoogleSheetUrl()" class="px-4 py-2 bg-[#0f294a] hover:bg-[#1a4b84] text-white text-xs font-semibold rounded-lg">
+                  Lưu cấu hình URL
+                </button>
+                <button type="button" onclick="syncToGoogleSheets(true)" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg">
+                  Đẩy toàn bộ dữ liệu lên Sheet ngay
+                </button>
+                <button type="button" onclick="pullFromGoogleSheets()" class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-lg">
+                  Tải dữ liệu từ Sheet về App
+                </button>
+              </div>
+              <div class="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900 space-y-1">
+                <p class="font-bold">Hướng dẫn cài đặt nhanh trong 2 phút:</p>
+                <ol class="list-decimal list-inside space-y-1 text-[11px]">
+                  <li>Tạo một file <strong>Google Sheets</strong> mới trên Google Drive của bạn.</li>
+                  <li>Trên thanh menu Google Sheets, chọn <strong>Tiện ích mở rộng (Extensions) &rarr; Apps Script</strong>.</li>
+                  <li>Dán đoạn mã Apps Script bên cạnh vào và nhấn <strong>Triển khai (Deploy) &rarr; Tùy chọn triển khai mới (New deployment)</strong>.</li>
+                  <li>Chọn loại: <strong>Ứng dụng web (Web app)</strong>, Quyền truy cập: <strong>Bất kỳ ai (Anyone)</strong>.</li>
+                  <li>Copy URL Web App dán vào ô bên trên và nhấn <strong>Lưu cấu hình URL</strong>.</li>
+                </ol>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-700">Mã Google Apps Script (Copy dán vào Sheet):</span>
+                <button type="button" onclick="copyAppsScriptCode()" class="px-2.5 py-1 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded text-xs font-medium">
+                  Copy Code
+                </button>
+              </div>
+              <textarea id="apps-script-code" readonly rows="13" class="w-full p-3 text-[11px] font-mono bg-slate-900 text-emerald-300 rounded-lg outline-none">function doPost(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var data = JSON.parse(e.postData.contents);
+  
+  if (data.action === 'SYNC_ALL') {
+    updateSheet(ss, 'Requests', ['ID','Downtime Date','A/C Reg','A/C Type','Station','Duration','Service','Request','Note','VNA Feedback','Issued Date','Work Type','Confirm'], data.records);
+    updateSheet(ss, 'LogHistory', ['Timestamp','User','Action','Target','Details'], data.history);
+    return ContentService.createTextOutput(JSON.stringify({status: 'success'})).setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function doGet(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var reqSheet = ss.getSheetByName('Requests');
+  var rows = reqSheet ? reqSheet.getDataRange().getValues() : [];
+  return ContentService.createTextOutput(JSON.stringify({status: 'success', data: rows})).setMimeType(ContentService.MimeType.JSON);
+}
+
+function updateSheet(ss, name, headers, rows) {
+  var sheet = ss.getSheetByName(name) || ss.insertSheet(name);
+  sheet.clear();
+  sheet.appendRow(headers);
+  if (rows && rows.length > 0) {
+    sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
+  }
+}</textarea>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 1: CHANGE PASSWORD                                  -->
+  <!-- ========================================================= -->
+  <div id="change-password-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-sm w-full overflow-hidden">
+      <div class="bg-[#0f294a] text-white px-4 py-3 flex justify-between items-center">
+        <h3 class="text-sm font-bold">Đổi Mật Khẩu Cá Nhân</h3>
+        <button onclick="closeModal('change-password-modal')" class="text-slate-300 hover:text-white">&times;</button>
+      </div>
+      <form id="change-password-form" class="p-4 space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Mật khẩu hiện tại</label>
+          <input type="password" id="cp-old" required class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Mật khẩu mới (Tối thiểu 6 ký tự)</label>
+          <input type="password" id="cp-new" required minlength="6" class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Xác nhận mật khẩu mới</label>
+          <input type="password" id="cp-confirm" required minlength="6" class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg outline-none">
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('change-password-modal')" class="px-3 py-1.5 text-xs bg-slate-100 rounded-lg font-medium">Hủy</button>
+          <button type="submit" class="px-4 py-1.5 text-xs bg-[#0f294a] text-white rounded-lg font-semibold">Cập nhật mật khẩu</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 2: ADMIN RESET / EDIT USER PASSWORD                 -->
+  <!-- ========================================================= -->
+  <div id="admin-password-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-sm w-full overflow-hidden">
+      <div class="bg-[#0f294a] text-white px-4 py-3 flex justify-between items-center">
+        <h3 class="text-sm font-bold">Đặt Lại Mật Khẩu User</h3>
+        <button onclick="closeModal('admin-password-modal')" class="text-slate-300 hover:text-white">&times;</button>
+      </div>
+      <form id="admin-password-form" class="p-4 space-y-3">
+        <input type="hidden" id="ap-username">
+        <p class="text-xs text-slate-600">Đang thay đổi mật khẩu cho tài khoản: <strong id="ap-display-user" class="text-slate-900"></strong></p>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Mật khẩu mới</label>
+          <input type="text" id="ap-new-pass" value="123456" required minlength="4" class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg outline-none font-mono">
+          <span class="text-[10px] text-slate-400">Mặc định hệ thống: 123456</span>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('admin-password-modal')" class="px-3 py-1.5 text-xs bg-slate-100 rounded-lg font-medium">Hủy</button>
+          <button type="submit" class="px-4 py-1.5 text-xs bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-semibold">Lưu mật khẩu mới</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 3: CSV EXPORT OPTIONS                               -->
+  <!-- ========================================================= -->
+  <div id="csv-export-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full overflow-hidden">
+      <div class="bg-emerald-800 text-white px-4 py-3 flex justify-between items-center">
+        <h3 class="text-sm font-bold">Xuất Dữ Liệu Ra File CSV</h3>
+        <button onclick="closeModal('csv-export-modal')" class="text-emerald-200 hover:text-white">&times;</button>
+      </div>
+      <form id="csv-export-form" class="p-4 space-y-3.5 text-xs">
+        <p class="text-slate-600 bg-slate-50 p-2 rounded border border-slate-200">
+          Các cột xuất ra CSV: <strong>Downtime Date; A/C reg; A/C type; Duration; Station; Request; Issued Date</strong> (Sắp xếp theo Issued Date).
+        </p>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Chế độ lọc xuất CSV:</label>
+          <select id="csv-mode" onchange="toggleCsvInputs()" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white font-medium">
+            <option value="all">Xuất toàn bộ dữ liệu hiện có</option>
+            <option value="issuedDate">Theo ngày Issued Date cụ thể</option>
+            <option value="downtimeDate">Theo ngày Downtime Date cụ thể</option>
+            <option value="downtimeRange">Theo khoảng Downtime Date (Từ ngày - Đến ngày)</option>
+            <option value="acType">Theo loại tàu bay (A/C Type)</option>
+          </select>
+        </div>
+
+        <div id="csv-input-issuedDate" class="hidden">
+          <label class="block font-bold text-slate-700 mb-1">Nhập ngày Issued Date (dd/mm/yy):</label>
+          <input type="text" id="csv-val-issuedDate" placeholder="dd/mm/yy" maxlength="10"
+            oninput="autoFormatDateInput(this)" onblur="finalizeDateInput(this)"
+            class="w-full px-3 py-1.5 border border-slate-300 rounded-lg font-mono">
+        </div>
+
+        <div id="csv-input-downtimeDate" class="hidden">
+          <label class="block font-bold text-slate-700 mb-1">Nhập ngày Downtime Date (dd/mm/yy):</label>
+          <input type="text" id="csv-val-downtimeDate" placeholder="dd/mm/yy" maxlength="10"
+            oninput="autoFormatDateInput(this)" onblur="finalizeDateInput(this)"
+            class="w-full px-3 py-1.5 border border-slate-300 rounded-lg font-mono">
+        </div>
+
+        <div id="csv-input-downtimeRange" class="hidden grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Từ ngày (dd/mm/yy):</label>
+            <input type="text" id="csv-val-from" placeholder="dd/mm/yy" maxlength="10"
+              oninput="autoFormatDateInput(this)" onblur="finalizeDateInput(this)"
+              class="w-full px-3 py-1.5 border border-slate-300 rounded-lg font-mono">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Đến ngày (dd/mm/yy):</label>
+            <input type="text" id="csv-val-to" placeholder="dd/mm/yy" maxlength="10"
+              oninput="autoFormatDateInput(this)" onblur="finalizeDateInput(this)"
+              class="w-full px-3 py-1.5 border border-slate-300 rounded-lg font-mono">
+          </div>
+        </div>
+
+        <div id="csv-input-acType" class="hidden">
+          <label class="block font-bold text-slate-700 mb-1">Chọn A/C Type:</label>
+          <select id="csv-val-acType" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white">
+            <option value="A32X">A32X</option>
+            <option value="A35X">A35X</option>
+            <option value="B73X">B73X</option>
+            <option value="B78X">B78X</option>
+            <option value="OTWB">OTWB</option>
+            <option value="OTNB">OTNB</option>
+          </select>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeModal('csv-export-modal')" class="px-3 py-1.5 bg-slate-100 rounded-lg font-medium">Hủy</button>
+          <button type="submit" class="px-4 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-semibold flex items-center gap-1">
+            <span>Tải xuống CSV</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 4: CUSTOM CONFIRMATION DIALOG                       -->
+  <!-- ========================================================= -->
+  <div id="confirm-dialog-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-sm w-full p-5 space-y-4">
+      <h3 id="confirm-dialog-title" class="text-sm font-bold text-slate-900">Xác nhận thao tác</h3>
+      <p id="confirm-dialog-msg" class="text-xs text-slate-600"></p>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeModal('confirm-dialog-modal')" class="px-3 py-1.5 text-xs bg-slate-100 hover:bg-slate-200 rounded-lg font-medium">Hủy</button>
+        <button type="button" id="confirm-dialog-ok" class="px-4 py-1.5 text-xs bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-semibold">Đồng ý</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- APPLICATION LOGIC (JAVASCRIPT)                            -->
+  <!-- ========================================================= -->
+  <script>
+    // =========================================================================
+    // 1. CRYPTOGRAPHIC PASSWORD HASHING (SHA-256 WITH STATIC + USER SALT)
+    // =========================================================================
+    const SYSTEM_PEPPER = "VAECO_VNA_AVIATION_SEC_2027_#99X";
+
+    async function hashPassword(username, plainPassword) {
+      const normalizedUser = String(username || '').trim().toLowerCase();
+      const rawPass = String(plainPassword || '');
+      const payload = `${normalizedUser}:${rawPass}:${SYSTEM_PEPPER}`;
+
+      try {
+        if (window.crypto && window.crypto.subtle && typeof TextEncoder !== 'undefined') {
+          const encoder = new TextEncoder();
+          const data = encoder.encode(payload);
+          const hashBuffer = await window.crypto.subtle.digest('SHA-256', data);
+          const hashArray = Array.from(new Uint8Array(hashBuffer));
+          return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+      } catch (e) {
+        // Fall through to deterministic 256-bit JS SHA-256 implementation below
+      }
+      return sha256PureJs(payload);
+    }
+
+    // Pure JS SHA-256 implementation (works identically in all iframes, HTTP, HTTPS, Android/iOS WebViews)
+    function sha256PureJs(ascii) {
+      function rightRotate(value, amount) {
+        return (value >>> amount) | (value << (32 - amount));
+      }
+      const mathPow = Math.pow;
+      const maxWord = mathPow(2, 32);
+      const lengthProperty = 'length';
+      let i, j;
+      let result = '';
+      const words = [];
+      const asciiBitLength = ascii[lengthProperty] * 8;
+
+      const hash = sha256PureJs.h = sha256PureJs.h || [];
+      const k = sha256PureJs.k = sha256PureJs.k || [];
+      let primeCounter = k[lengthProperty];
+      const isComposite = {};
+
+      for (let candidate = 2; primeCounter < 64; candidate++) {
+        if (!isComposite[candidate]) {
+          for (i = 0; i < 313; i += candidate) {
+            isComposite[i] = candidate;
+          }
+          hash[primeCounter] = (mathPow(candidate, 0.5) * maxWord) | 0;
+          k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+        }
+      }
+
+      ascii += '\x80';
+      while (ascii[lengthProperty] % 64 - 56) ascii += '\x00';
+      for (i = 0; i < ascii[lengthProperty]; i++) {
+        j = ascii.charCodeAt(i);
+        words[i >> 2] |= j << ((3 - i) % 4) * 8;
+      }
+      words[words[lengthProperty]] = ((asciiBitLength / maxWord) | 0);
+      words[words[lengthProperty]] = (asciiBitLength);
+
+      const H = hash.slice(0, 8);
+      for (j = 0; j < words[lengthProperty];) {
+        const w = words.slice(j, j += 16);
+        const oldHash = H.slice(0);
+
+        for (i = 0; i < 64; i++) {
+          const w15 = w[i - 15], w2 = w[i - 2];
+          const a = H[0], e = H[4];
+          const temp1 = H[7]
+            + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25))
+            + ((e & H[5]) ^ ((~e) & H[6]))
+            + k[i]
+            + (w[i] = (i < 16) ? w[i] : (
+              w[i - 16]
+              + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3))
+              + w[i - 7]
+              + (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))
+            ) | 0);
+          const temp2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22))
+            + ((a & H[1]) ^ (a & H[2]) ^ (H[1] & H[2]));
+
+          H.unshift((temp1 + temp2) | 0);
+          H[4] = (H[4] + temp1) | 0;
+          H.pop();
+        }
+        for (i = 0; i < 8; i++) {
+          H[i] = (H[i] + oldHash[i]) | 0;
+        }
+      }
+
+      for (i = 0; i < 8; i++) {
+        for (j = 3; j + 1; j--) {
+          const b = (H[i] >> (j * 8)) & 255;
+          result += ((b < 16) ? 0 : '') + b.toString(16);
+        }
+      }
+      return result;
+    }
+
+    // =========================================================================
+    // 2. STATE MANAGEMENT & INITIALIZATION
+    // =========================================================================
+    const STORAGE_KEYS = {
+      USERS: 'vaeco_vna_users_v2',
+      RECORDS: 'vaeco_vna_records_v2',
+      HISTORY: 'vaeco_vna_history_v2',
+      SESSION: 'vaeco_vna_session_v2',
+      GSHEET_URL: 'vaeco_vna_gsheet_url_v2'
+    };
+
+    let state = {
+      users: [],
+      records: [],
+      history: [],
+      currentUser: null,
+      gsheetUrl: ''
+    };
+
+    let initPromise = null;
+
+    async function ensureDefaultUsers() {
+      const savedUsers = localStorage.getItem(STORAGE_KEYS.USERS);
+      if (savedUsers) {
+        try {
+          const parsed = JSON.parse(savedUsers);
+          if (Array.isArray(parsed) && parsed.length > 0 && parsed.some(u => u.username === 'buithanhhuan')) {
+            state.users = parsed;
+            return;
+          }
+        } catch (e) {}
+      }
+
+      const defaultAdminHash = await hashPassword('buithanhhuan', '123456');
+      const sampleVnaHash = await hashPassword('vna_rep', '123456');
+      state.users = [
+        {
+          username: 'buithanhhuan',
+          fullName: 'Bùi Thành Huấn',
+          passwordHash: defaultAdminHash,
+          isAdmin: true,
+          permissions: { view: true, add: true, edit: true, delete: true, vnaFeedback: true }
+        },
+        {
+          username: 'vna_rep',
+          fullName: 'Đại diện VNA (Mẫu)',
+          passwordHash: sampleVnaHash,
+          isAdmin: false,
+          permissions: { view: true, add: false, edit: false, delete: false, vnaFeedback: true }
+        }
+      ];
+      saveUsers();
+    }
+
+    async function resetAdminDefault() {
+      const defaultAdminHash = await hashPassword('buithanhhuan', '123456');
+      const idx = state.users.findIndex(u => u.username === 'buithanhhuan');
+      if (idx !== -1) {
+        state.users[idx].passwordHash = defaultAdminHash;
+        state.users[idx].fullName = 'Bùi Thành Huấn';
+        state.users[idx].isAdmin = true;
+      } else {
+        state.users.unshift({
+          username: 'buithanhhuan',
+          fullName: 'Bùi Thành Huấn',
+          passwordHash: defaultAdminHash,
+          isAdmin: true,
+          permissions: { view: true, add: true, edit: true, delete: true, vnaFeedback: true }
+        });
+      }
+      saveUsers();
+      document.getElementById('login-username').value = 'buithanhhuan';
+      document.getElementById('login-password').value = '123456';
+      showToast('Đã khôi phục tài khoản Admin "buithanhhuan" với mật khẩu 123456!', 'success');
+    }
+
+    async function initApp() {
+      await ensureDefaultUsers();
+
+      // Load Records or create realistic aviation sample records
+      const savedRecords = localStorage.getItem(STORAGE_KEYS.RECORDS);
+      if (savedRecords) {
+        state.records = JSON.parse(savedRecords);
+      } else {
+        const todayStr = formatDateObjToDisplay(new Date());
+        const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+        const nextWeek = new Date(); nextWeek.setDate(nextWeek.getDate() + 5);
+
+        state.records = [
+          {
+            id: 'REQ-' + Date.now() + '-1',
+            downtimeDate: formatDateObjToDisplay(tomorrow),
+            acReg: 'VN-A321',
+            acType: 'A32X',
+            station: 'HAN',
+            duration: '3.50',
+            service: 'LINE',
+            request: 'Perform Engine #1 Borescope Inspection (BSI) & Hydraulic leak check per AMM 72-00-00.',
+            note: 'Cần chuẩn bị giàn giáo cao',
+            vnaFeedback: 'VNA OCC Approved slot 01:00 - 04:30 LT',
+            issuedDate: todayStr,
+            workType: 'BSI',
+            confirm: 'Yes'
+          },
+          {
+            id: 'REQ-' + Date.now() + '-2',
+            downtimeDate: formatDateObjToDisplay(nextWeek),
+            acReg: 'VN-A868',
+            acType: 'B78X',
+            station: 'SGN',
+            duration: '6.00',
+            service: 'BASE',
+            request: 'Cabin deep cleaning, IFE system software reload & Weekly Check.',
+            note: '',
+            vnaFeedback: '',
+            issuedDate: todayStr,
+            workType: 'CLN',
+            confirm: 'No'
+          }
+        ];
+        saveRecords();
+      }
+
+      // Load History
+      const savedHistory = localStorage.getItem(STORAGE_KEYS.HISTORY);
+      state.history = savedHistory ? JSON.parse(savedHistory) : [];
+
+      // Load Google Sheet URL
+      state.gsheetUrl = localStorage.getItem(STORAGE_KEYS.GSHEET_URL) || '';
+      document.getElementById('gsheet-webhook-url').value = state.gsheetUrl;
+      updateGsheetBadge();
+
+      // Check existing session
+      const savedSession = localStorage.getItem(STORAGE_KEYS.SESSION);
+      if (savedSession) {
+        const user = state.users.find(u => u.username === savedSession);
+        if (user) {
+          loginSuccess(user);
+        }
+      }
+    }
+
+    function saveUsers() { localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(state.users)); }
+    function saveRecords() {
+      localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(state.records));
+      if (state.gsheetUrl) syncToGoogleSheets(false);
+    }
+    function saveHistory() {
+      localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(state.history));
+      document.getElementById('history-count-badge').textContent = state.history.length;
+    }
+
+    // =========================================================================
+    // 3. DATE & INPUT FORMATTING UTILITIES (dd/mm/yy -> dd/mm/yyyy)
+    // =========================================================================
+    function autoFormatDateInput(input) {
+      let v = input.value.replace(/[^0-9/]/g, '');
+      v = v.replace(/\/+/g, '/');
+      if (v.length === 2 && !v.includes('/')) {
+        v = v + '/';
+      } else if (v.length === 5 && v.split('/').length === 2) {
+        v = v + '/';
+      }
+      input.value = v;
+    }
+
+    function finalizeDateInput(input) {
+      const val = input.value.trim();
+      if (!val) return;
+      const parsed = parseFlexibleDate(val);
+      if (parsed) {
+        input.value = formatDateObjToDisplay(parsed);
+      }
+    }
+
+    function parseFlexibleDate(str) {
+      if (!str) return null;
+      const parts = str.trim().split('/');
+      if (parts.length !== 3) return null;
+      const day = parseInt(parts[0], 10);
+      const month = parseInt(parts[1], 10);
+      let year = parseInt(parts[2], 10);
+
+      if (isNaN(day) || isNaN(month) || isNaN(year)) return null;
+      if (year < 100) {
+        year += 2000;
+      }
+      if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+
+      const d = new Date(year, month - 1, day);
+      if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) {
+        return null;
+      }
+      d.setHours(0, 0, 0, 0);
+      return d;
+    }
+
+    function formatDateObjToDisplay(dateObj) {
+      const dd = String(dateObj.getDate()).padStart(2, '0');
+      const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const yyyy = dateObj.getFullYear();
+      return `${dd}/${mm}/${yyyy}`;
+    }
+
+    function getTodayMidnight() {
+      const now = new Date();
+      now.setHours(0, 0, 0, 0);
+      return now;
+    }
+
+    function formatDurationInput(input) {
+      let val = input.value.replace(',', '.').replace(/[^0-9.]/g, '');
+      if (!val) return;
+      const num = parseFloat(val);
+      if (!isNaN(num) && num >= 0) {
+        input.value = num.toFixed(2);
+      } else {
+        input.value = '';
+      }
+    }
+
+    // =========================================================================
+    // 4. AUTHENTICATION & ROLE-BASED ACCESS CONTROL (RBAC)
+    // =========================================================================
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (initPromise) await initPromise;
+      await ensureDefaultUsers();
+
+      const username = document.getElementById('login-username').value.trim().toLowerCase();
+      const password = document.getElementById('login-password').value.trim();
+
+      const user = state.users.find(u => u.username.toLowerCase() === username);
+      if (!user) {
+        showToast('Tài khoản không tồn tại!', 'error');
+        return;
+      }
+
+      const inputHash = await hashPassword(username, password);
+      if (inputHash !== user.passwordHash) {
+        showToast('Mật khẩu không chính xác!', 'error');
+        return;
+      }
+
+      localStorage.setItem(STORAGE_KEYS.SESSION, user.username);
+      loginSuccess(user);
+      showToast(`Chào mừng ${user.fullName} đăng nhập!`, 'success');
+    });
+
+    function loginSuccess(user) {
+      state.currentUser = user;
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+
+      document.getElementById('current-user-fullname').textContent = `${user.fullName} (@${user.username})`;
+      document.getElementById('current-user-role-badge').textContent = getRoleSummaryText(user);
+
+      if (user.isAdmin) {
+        document.getElementById('tab-btn-users').classList.remove('hidden');
+      } else {
+        document.getElementById('tab-btn-users').classList.add('hidden');
+      }
+
+      document.getElementById('history-count-badge').textContent = state.history.length;
+      applyFormPermissions();
+      resetRecordForm();
+      renderRecordsTable();
+      renderHistoryTable();
+      if (user.isAdmin) renderUsersTable();
+    }
+
+    function logout() {
+      localStorage.removeItem(STORAGE_KEYS.SESSION);
+      state.currentUser = null;
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+      document.getElementById('login-password').value = '';
+    }
+
+    function getRoleSummaryText(user) {
+      if (user.isAdmin) return 'Administrator (Toàn quyền)';
+      const p = user.permissions;
+      if (p.vnaFeedback && !p.add && !p.edit && !p.delete) {
+        return 'VNA Feedback Editor (Các trường khác View Only)';
+      }
+      const actions = [];
+      if (p.add) actions.push('Thêm');
+      if (p.edit) actions.push('Sửa');
+      if (p.delete) actions.push('Xóa');
+      if (p.vnaFeedback) actions.push('VNA Feedback');
+      return actions.length > 0 ? `Quyền: ${actions.join(', ')}` : 'View Only (Chỉ xem)';
+    }
+
+    function applyFormPermissions() {
+      const user = state.currentUser;
+      if (!user) return;
+      const p = user.permissions;
+      const isEditing = !!document.getElementById('edit-record-id').value;
+
+      const standardFields = [
+        'field-downtimeDate', 'field-acReg', 'field-acType', 'field-station',
+        'field-duration', 'field-service', 'field-request', 'field-note',
+        'field-workType', 'field-confirm'
+      ];
+      const vnaField = document.getElementById('field-vnaFeedback');
+      const saveBtn = document.getElementById('save-record-btn');
+      const notice = document.getElementById('permission-notice');
+
+      const isVnaOnlyUser = !user.isAdmin && p.vnaFeedback;
+      const canModifyStandard = user.isAdmin || (!isVnaOnlyUser && (isEditing ? p.edit : p.add));
+      const canModifyVna = user.isAdmin || p.vnaFeedback;
+
+      standardFields.forEach(id => {
+        document.getElementById(id).disabled = !canModifyStandard;
+      });
+
+      vnaField.disabled = !canModifyVna || (!isEditing && !canModifyStandard);
+
+      if (!canModifyStandard && !canModifyVna) {
+        saveBtn.disabled = true;
+        saveBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        notice.textContent = 'Chế độ View Only: Bạn không có quyền thêm/sửa dữ liệu.';
+      } else if (isVnaOnlyUser && !isEditing) {
+        saveBtn.disabled = true;
+        saveBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        notice.textContent = 'Bạn chỉ có quyền sửa "VNA Feedback". Hãy bấm nút "Feedback" ở bảng dưới để nhập phản hồi.';
+      } else {
+        saveBtn.disabled = false;
+        saveBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        notice.textContent = isVnaOnlyUser ? 'Đang sửa VNA Feedback (Các trường khác chỉ xem)' : '';
+      }
+    }
+
+    // =========================================================================
+    // 5. RECORD CRUD OPERATIONS & ISSUED DATE + LOG TRACKING
+    // =========================================================================
+    document.getElementById('record-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const user = state.currentUser;
+      const p = user.permissions;
+      const editId = document.getElementById('edit-record-id').value;
+      const isVnaOnlyUser = !user.isAdmin && p.vnaFeedback;
+
+      if (!editId && (!p.add || isVnaOnlyUser)) {
+        showToast('Bạn không có quyền thêm mới bản ghi!', 'error');
+        return;
+      }
+      if (editId && !p.edit && !p.vnaFeedback && !user.isAdmin) {
+        showToast('Bạn không có quyền chỉnh sửa bản ghi!', 'error');
+        return;
+      }
+
+      const downtimeDateRaw = document.getElementById('field-downtimeDate').value.trim();
+      const parsedDt = parseFlexibleDate(downtimeDateRaw);
+      if (!parsedDt) {
+        showToast('Downtime Date không hợp lệ! Vui lòng nhập đúng định dạng dd/mm/yy (VD: 15/01/27).', 'error');
+        return;
+      }
+      const formattedDowntimeDate = formatDateObjToDisplay(parsedDt);
+
+      const acReg = document.getElementById('field-acReg').value.replace(/\s+/g, '').toUpperCase();
+      if (!acReg) {
+        showToast('Vui lòng nhập A/C Reg (không có khoảng trắng).', 'error');
+        return;
+      }
+
+      const station = document.getElementById('field-station').value.trim().toUpperCase();
+      if (!/^[A-Z]{3}$/.test(station)) {
+        showToast('Station phải là mã sân bay IATA gồm đúng 3 chữ cái (VD: HAN, SGN, DAD).', 'error');
+        return;
+      }
+
+      const durationVal = parseFloat(document.getElementById('field-duration').value);
+      if (isNaN(durationVal) || durationVal <= 0) {
+        showToast('Duration phải là số dương hợp lệ (VD: 2.50).', 'error');
+        return;
+      }
+      const formattedDuration = durationVal.toFixed(2);
+
+      const todayDisplay = formatDateObjToDisplay(new Date());
+
+      if (!editId) {
+        const newRecord = {
+          id: 'REQ-' + Date.now(),
+          downtimeDate: formattedDowntimeDate,
+          acReg: acReg,
+          acType: document.getElementById('field-acType').value,
+          station: station,
+          duration: formattedDuration,
+          service: document.getElementById('field-service').value,
+          request: document.getElementById('field-request').value.trim(),
+          note: document.getElementById('field-note').value.trim(),
+          vnaFeedback: (user.isAdmin || p.vnaFeedback) ? document.getElementById('field-vnaFeedback').value.trim() : '',
+          issuedDate: todayDisplay,
+          workType: document.getElementById('field-workType').value,
+          confirm: document.getElementById('field-confirm').value
+        };
+
+        state.records.push(newRecord);
+        addHistoryLog('THÊM MỚI', `${newRecord.acReg} (${newRecord.downtimeDate})`, `Tạo yêu cầu tại ${newRecord.station} [${newRecord.workType}], Duration: ${newRecord.duration}h`);
+        saveRecords();
+        resetRecordForm();
+        renderRecordsTable();
+        showToast('Đã thêm mới bản ghi Downtime Request!', 'success');
+      } else {
+        const idx = state.records.findIndex(r => r.id === editId);
+        if (idx === -1) return;
+        const oldRec = { ...state.records[idx] };
+
+        if (isVnaOnlyUser) {
+          const newFeedback = document.getElementById('field-vnaFeedback').value.trim();
+          state.records[idx].vnaFeedback = newFeedback;
+          addHistoryLog('CẬP NHẬT VNA FEEDBACK', `${oldRec.acReg} (${oldRec.downtimeDate})`, `VNA Feedback: "${oldRec.vnaFeedback || '(Trống)'}" -> "${newFeedback}"`);
+        } else {
+          const isDowntimeDateChanged = oldRec.downtimeDate !== formattedDowntimeDate;
+          const updatedIssuedDate = isDowntimeDateChanged ? todayDisplay : oldRec.issuedDate;
+
+          const updatedRec = {
+            ...oldRec,
+            downtimeDate: formattedDowntimeDate,
+            acReg: acReg,
+            acType: document.getElementById('field-acType').value,
+            station: station,
+            duration: formattedDuration,
+            service: document.getElementById('field-service').value,
+            request: document.getElementById('field-request').value.trim(),
+            note: document.getElementById('field-note').value.trim(),
+            vnaFeedback: (user.isAdmin || p.vnaFeedback) ? document.getElementById('field-vnaFeedback').value.trim() : oldRec.vnaFeedback,
+            issuedDate: updatedIssuedDate,
+            workType: document.getElementById('field-workType').value,
+            confirm: document.getElementById('field-confirm').value
+          };
+
+          const changes = [];
+          Object.keys(updatedRec).forEach(k => {
+            if (k !== 'id' && oldRec[k] !== updatedRec[k]) {
+              changes.push(`${k}: "${oldRec[k]}" -> "${updatedRec[k]}"`);
+            }
+          });
+
+          state.records[idx] = updatedRec;
+          addHistoryLog('CẬP NHẬT', `${updatedRec.acReg} (${updatedRec.downtimeDate})`, changes.length > 0 ? changes.join(' | ') : 'Lưu không có thay đổi');
+        }
+
+        saveRecords();
+        resetRecordForm();
+        renderRecordsTable();
+        showToast('Đã cập nhật bản ghi thành công!', 'success');
+      }
+    });
+
+    function startEditRecord(id) {
+      const rec = state.records.find(r => r.id === id);
+      if (!rec) return;
+
+      document.getElementById('edit-record-id').value = rec.id;
+      document.getElementById('field-downtimeDate').value = rec.downtimeDate;
+      document.getElementById('field-acReg').value = rec.acReg;
+      document.getElementById('field-acType').value = rec.acType;
+      document.getElementById('field-station').value = rec.station;
+      document.getElementById('field-duration').value = rec.duration;
+      document.getElementById('field-service').value = rec.service;
+      document.getElementById('field-request').value = rec.request;
+      document.getElementById('field-note').value = rec.note || '';
+      document.getElementById('field-vnaFeedback').value = rec.vnaFeedback || '';
+      document.getElementById('field-workType').value = rec.workType;
+      document.getElementById('field-confirm').value = rec.confirm;
+      document.getElementById('display-issued-date').textContent = rec.issuedDate;
+
+      document.getElementById('form-title').textContent = `Chỉnh Sửa Bản Ghi: ${rec.acReg} (${rec.downtimeDate})`;
+      document.getElementById('form-mode-indicator').classList.replace('bg-emerald-400', 'bg-amber-400');
+      document.getElementById('save-btn-text').textContent = 'Cập nhật';
+      document.getElementById('cancel-edit-btn').classList.remove('hidden');
+
+      applyFormPermissions();
+      document.getElementById('input-form-card').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function resetRecordForm() {
+      document.getElementById('record-form').reset();
+      document.getElementById('edit-record-id').value = '';
+      document.getElementById('field-acType').value = 'A32X';
+      document.getElementById('field-service').value = 'LINE';
+      document.getElementById('field-workType').value = 'ADD';
+      document.getElementById('field-confirm').value = 'No';
+      document.getElementById('display-issued-date').textContent = formatDateObjToDisplay(new Date());
+
+      document.getElementById('form-title').textContent = 'Nhập Bản Ghi Downtime Request Mới';
+      document.getElementById('form-mode-indicator').classList.replace('bg-amber-400', 'bg-emerald-400');
+      document.getElementById('save-btn-text').textContent = 'Lưu bản ghi';
+      document.getElementById('cancel-edit-btn').classList.add('hidden');
+
+      applyFormPermissions();
+    }
+
+    function confirmDeleteRecord(id) {
+      const rec = state.records.find(r => r.id === id);
+      if (!rec) return;
+      openConfirmDialog(
+        'Xóa bản ghi Downtime Request',
+        `Bạn có chắc chắn muốn xóa bản ghi của tàu ${rec.acReg} ngày ${rec.downtimeDate}? Hành động này sẽ được ghi vào Log History.`,
+        () => {
+          state.records = state.records.filter(r => r.id !== id);
+          addHistoryLog('XÓA BẢN GHI', `${rec.acReg} (${rec.downtimeDate})`, `Đã xóa yêu cầu tại ${rec.station} [${rec.workType}] - Request: ${rec.request}`);
+          saveRecords();
+          renderRecordsTable();
+          showToast('Đã xóa bản ghi!', 'info');
+        }
+      );
+    }
+
+    // =========================================================================
+    // 6. TABLE RENDERING, SORTING (FROM TODAY ASCENDING) & FILTERING
+    // =========================================================================
+    function renderRecordsTable() {
+      const tbody = document.getElementById('records-table-body');
+      const emptyState = document.getElementById('empty-records-state');
+      const hintEl = document.getElementById('active-filter-hint');
+
+      const fDowntimeRaw = document.getElementById('filter-downtimeDate').value.trim();
+      const fAcReg = document.getElementById('filter-acReg').value.trim().toUpperCase();
+      const fAcType = document.getElementById('filter-acType').value;
+      const fConfirm = document.getElementById('filter-confirm').value;
+      const fWorkType = document.getElementById('filter-workType').value;
+      const fIssuedRaw = document.getElementById('filter-issuedDate').value.trim();
+      const fKeyword = document.getElementById('filter-keyword').value.trim().toLowerCase();
+      const showPast = document.getElementById('toggle-past-dates').checked;
+
+      const today = getTodayMidnight();
+      const parsedFilterDt = parseFlexibleDate(fDowntimeRaw);
+      const parsedFilterIssued = parseFlexibleDate(fIssuedRaw);
+
+      let fallbackToAfterInputDate = false;
+      if (parsedFilterDt) {
+        const hasExactMatch = state.records.some(r => {
+          const rDate = parseFlexibleDate(r.downtimeDate);
+          return rDate && rDate.getTime() === parsedFilterDt.getTime();
+        });
+        if (!hasExactMatch) {
+          fallbackToAfterInputDate = true;
+          hintEl.textContent = `(Không có bản ghi đúng ngày ${formatDateObjToDisplay(parsedFilterDt)} -> Đang hiển thị các ngày ngay sau ngày này)`;
+        } else {
+          hintEl.textContent = `(Đang lọc ngày ${formatDateObjToDisplay(parsedFilterDt)})`;
+        }
+      } else {
+        hintEl.textContent = showPast ? '(Đang hiển thị tất cả các ngày)' : `(Mặc định: Sắp xếp tăng dần từ Today ${formatDateObjToDisplay(today)})`;
+      }
+
+      let filtered = state.records.filter(rec => {
+        const recDt = parseFlexibleDate(rec.downtimeDate);
+        const recIssued = parseFlexibleDate(rec.issuedDate);
+
+        if (parsedFilterDt) {
+          if (!recDt) return false;
+          if (fallbackToAfterInputDate) {
+            if (recDt.getTime() <= parsedFilterDt.getTime()) return false;
+          } else {
+            if (recDt.getTime() !== parsedFilterDt.getTime()) return false;
+          }
+        } else if (fDowntimeRaw.length > 0 && !parsedFilterDt) {
+          if (!rec.downtimeDate.includes(fDowntimeRaw)) return false;
+        } else {
+          if (!showPast && recDt && recDt.getTime() < today.getTime()) {
+            return false;
+          }
+        }
+
+        if (fAcReg && !rec.acReg.toUpperCase().includes(fAcReg)) return false;
+        if (fAcType && rec.acType !== fAcType) return false;
+        if (fConfirm && rec.confirm !== fConfirm) return false;
+        if (fWorkType && rec.workType !== fWorkType) return false;
+
+        if (parsedFilterIssued) {
+          if (!recIssued || recIssued.getTime() !== parsedFilterIssued.getTime()) return false;
+        } else if (fIssuedRaw.length > 0) {
+          if (!rec.issuedDate.includes(fIssuedRaw)) return false;
+        }
+
+        if (fKeyword) {
+          const blob = `${rec.station} ${rec.service} ${rec.request} ${rec.note} ${rec.vnaFeedback}`.toLowerCase();
+          if (!blob.includes(fKeyword)) return false;
+        }
+
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        const da = parseFlexibleDate(a.downtimeDate) || new Date(0);
+        const db = parseFlexibleDate(b.downtimeDate) || new Date(0);
+        return da.getTime() - db.getTime();
+      });
+
+      document.getElementById('records-count-badge').textContent = `${filtered.length} bản ghi`;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      const user = state.currentUser;
+      const p = user.permissions;
+      const isVnaOnlyUser = !user.isAdmin && p.vnaFeedback;
+      const canEditStandard = user.isAdmin || (!isVnaOnlyUser && p.edit);
+      const canDelete = user.isAdmin || (!isVnaOnlyUser && p.delete);
+
+      tbody.innerHTML = filtered.map(rec => {
+        const isConfirmed = rec.confirm === 'Yes';
+        const confirmBadge = isConfirmed
+          ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">Yes</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">No</span>`;
+
+        const vnaFeedbackHtml = rec.vnaFeedback
+          ? `<div class="mt-1.5 pt-1 border-t border-teal-100 text-[11px] text-teal-800 bg-teal-50/70 px-2 py-1 rounded">
+               <strong class="font-semibold">VNA Feedback:</strong> ${escapeHtml(rec.vnaFeedback)}
+             </div>`
+          : '';
+
+        let actionButtons = '';
+        if (canEditStandard) {
+          actionButtons += `<button onclick="startEditRecord('${rec.id}')" class="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded font-semibold transition">Sửa</button>`;
+        } else if (isVnaOnlyUser) {
+          actionButtons += `<button onclick="startEditRecord('${rec.id}')" class="px-2 py-1 bg-teal-50 hover:bg-teal-100 text-teal-700 rounded font-semibold transition">Feedback</button>`;
+        }
+        if (canDelete) {
+          actionButtons += `<button onclick="confirmDeleteRecord('${rec.id}')" class="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded font-semibold transition">Xóa</button>`;
+        }
+        if (!actionButtons) {
+          actionButtons = `<span class="text-[10px] text-slate-400 italic">View only</span>`;
+        }
+
+        return `
+          <tr class="table-row-hover transition">
+            <td class="py-2.5 px-3 font-mono font-bold text-slate-800 whitespace-nowrap align-top">${escapeHtml(rec.downtimeDate)}</td>
+            <td class="py-2.5 px-3 font-mono font-bold text-blue-900 whitespace-nowrap align-top">${escapeHtml(rec.acReg)}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap align-top">
+              <span class="px-1.5 py-0.5 bg-slate-100 border border-slate-200 rounded font-semibold text-slate-700">${escapeHtml(rec.acType)}</span>
+            </td>
+            <td class="py-2.5 px-3 font-mono font-semibold text-right whitespace-nowrap align-top">${escapeHtml(rec.duration)}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap align-top">
+              <span class="font-bold text-slate-800">${escapeHtml(rec.station)}</span>
+              <span class="text-slate-400 mx-0.5">&bull;</span>
+              <span class="text-[11px] font-medium px-1.5 py-0.5 rounded bg-sky-50 text-sky-800">${escapeHtml(rec.service)}</span>
+            </td>
+            <td class="py-2.5 px-3 align-top">
+              <div class="text-slate-800 leading-relaxed whitespace-pre-line">${escapeHtml(rec.request)}</div>
+              ${vnaFeedbackHtml}
+            </td>
+            <td class="py-2.5 px-3 text-center whitespace-nowrap align-top">${confirmBadge}</td>
+            <td class="py-2.5 px-3 text-[11px] text-slate-500 max-w-[140px] break-words align-top">${escapeHtml(rec.note || '')}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap align-top">
+              <span class="px-2 py-0.5 bg-indigo-50 text-indigo-800 border border-indigo-100 rounded font-bold text-[11px]">${escapeHtml(rec.workType)}</span>
+            </td>
+            <td class="py-2.5 px-3 font-mono text-slate-500 whitespace-nowrap align-top">${escapeHtml(rec.issuedDate)}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap text-center align-top">
+              <div class="inline-flex items-center gap-1">${actionButtons}</div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function resetFilters() {
+      document.getElementById('filter-downtimeDate').value = '';
+      document.getElementById('filter-acReg').value = '';
+      document.getElementById('filter-acType').value = '';
+      document.getElementById('filter-confirm').value = '';
+      document.getElementById('filter-workType').value = '';
+      document.getElementById('filter-issuedDate').value = '';
+      document.getElementById('filter-keyword').value = '';
+      document.getElementById('toggle-past-dates').checked = false;
+      renderRecordsTable();
+    }
+
+    // =========================================================================
+    // 7. AUDIT LOG HISTORY
+    // =========================================================================
+    function addHistoryLog(action, target, details) {
+      const now = new Date();
+      const timestamp = `${formatDateObjToDisplay(now)} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+      state.history.unshift({
+        timestamp,
+        user: state.currentUser ? `${state.currentUser.fullName} (${state.currentUser.username})` : 'System',
+        action,
+        target,
+        details
+      });
+      saveHistory();
+      renderHistoryTable();
+    }
+
+    function renderHistoryTable() {
+      const tbody = document.getElementById('history-table-body');
+      const query = (document.getElementById('history-search').value || '').toLowerCase();
+
+      const items = state.history.filter(h =>
+        !query || `${h.user} ${h.action} ${h.target} ${h.details}`.toLowerCase().includes(query)
+      );
+
+      if (items.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">Chưa có lịch sử hoạt động nào.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = items.map(h => {
+        let badgeColor = 'bg-blue-100 text-blue-800';
+        if (h.action.includes('THÊM')) badgeColor = 'bg-emerald-100 text-emerald-800';
+        if (h.action.includes('XÓA')) badgeColor = 'bg-rose-100 text-rose-800';
+        if (h.action.includes('VNA')) badgeColor = 'bg-teal-100 text-teal-800';
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2 px-3 font-mono text-slate-500 whitespace-nowrap">${escapeHtml(h.timestamp)}</td>
+            <td class="py-2 px-3 font-semibold text-slate-800 whitespace-nowrap">${escapeHtml(h.user)}</td>
+            <td class="py-2 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${badgeColor}">${escapeHtml(h.action)}</span></td>
+            <td class="py-2 px-3 font-mono font-bold text-slate-700 whitespace-nowrap">${escapeHtml(h.target)}</td>
+            <td class="py-2 px-3 text-slate-600">${escapeHtml(h.details)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 8. CSV EXPORT (SORTED BY ISSUED DATE, SPECIFIC COLUMNS & FILTERS)
+    // =========================================================================
+    function openCsvModal() {
+      document.getElementById('csv-export-modal').classList.remove('hidden');
+      toggleCsvInputs();
+    }
+
+    function toggleCsvInputs() {
+      const mode = document.getElementById('csv-mode').value;
+      ['issuedDate', 'downtimeDate', 'downtimeRange', 'acType'].forEach(m => {
+        document.getElementById(`csv-input-${m}`).classList.add('hidden');
+      });
+      if (mode !== 'all') {
+        document.getElementById(`csv-input-${mode}`).classList.remove('hidden');
+      }
+    }
+
+    document.getElementById('csv-export-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const mode = document.getElementById('csv-mode').value;
+      let exportData = [...state.records];
+
+      if (mode === 'issuedDate') {
+        const d = parseFlexibleDate(document.getElementById('csv-val-issuedDate').value);
+        if (!d) { showToast('Vui lòng nhập ngày Issued Date hợp lệ (dd/mm/yy).', 'error'); return; }
+        exportData = exportData.filter(r => {
+          const rd = parseFlexibleDate(r.issuedDate);
+          return rd && rd.getTime() === d.getTime();
+        });
+      } else if (mode === 'downtimeDate') {
+        const d = parseFlexibleDate(document.getElementById('csv-val-downtimeDate').value);
+        if (!d) { showToast('Vui lòng nhập ngày Downtime Date hợp lệ (dd/mm/yy).', 'error'); return; }
+        exportData = exportData.filter(r => {
+          const rd = parseFlexibleDate(r.downtimeDate);
+          return rd && rd.getTime() === d.getTime();
+        });
+      } else if (mode === 'downtimeRange') {
+        const dFrom = parseFlexibleDate(document.getElementById('csv-val-from').value);
+        const dTo = parseFlexibleDate(document.getElementById('csv-val-to').value);
+        if (!dFrom || !dTo) { showToast('Vui lòng nhập đầy đủ khoảng ngày Từ ngày - Đến ngày hợp lệ.', 'error'); return; }
+        exportData = exportData.filter(r => {
+          const rd = parseFlexibleDate(r.downtimeDate);
+          return rd && rd.getTime() >= dFrom.getTime() && rd.getTime() <= dTo.getTime();
+        });
+      } else if (mode === 'acType') {
+        const acType = document.getElementById('csv-val-acType').value;
+        exportData = exportData.filter(r => r.acType === acType);
+      }
+
+      if (exportData.length === 0) {
+        showToast('Không có dữ liệu nào phù hợp để xuất CSV!', 'error');
+        return;
+      }
+
+      exportData.sort((a, b) => {
+        const ia = parseFlexibleDate(a.issuedDate) || new Date(0);
+        const ib = parseFlexibleDate(b.issuedDate) || new Date(0);
+        return ia.getTime() - ib.getTime();
+      });
+
+      const headers = ['Downtime Date', 'A/C reg', 'A/C type', 'Duration', 'Station', 'Request', 'Issued Date'];
+      const csvRows = [headers.join(',')];
+
+      exportData.forEach(r => {
+        const row = [
+          csvEscape(r.downtimeDate),
+          csvEscape(r.acReg),
+          csvEscape(r.acType),
+          csvEscape(r.duration),
+          csvEscape(r.station),
+          csvEscape(r.request),
+          csvEscape(r.issuedDate)
+        ];
+        csvRows.push(row.join(','));
+      });
+
+      const csvContent = '\uFEFF' + csvRows.join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const fileDate = formatDateObjToDisplay(new Date()).replace(/\//g, '-');
+      link.setAttribute('href', url);
+      link.setAttribute('download', `VAECO_VNA_Downtime_Request_${fileDate}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      closeModal('csv-export-modal');
+      showToast(`Đã xuất ${exportData.length} bản ghi ra file CSV!`, 'success');
+    });
+
+    function csvEscape(val) {
+      const str = String(val ?? '');
+      if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    }
+
+    // =========================================================================
+    // 9. USER MANAGEMENT & PASSWORD CONTROLS
+    // =========================================================================
+    function applyPermissionPreset(preset) {
+      const pAdd = document.getElementById('perm-add');
+      const pEdit = document.getElementById('perm-edit');
+      const pDel = document.getElementById('perm-delete');
+      const pVna = document.getElementById('perm-vnaFeedback');
+
+      if (preset === 'editor') {
+        pAdd.checked = true; pEdit.checked = true; pDel.checked = true; pVna.checked = false;
+      } else if (preset === 'vna_feedback') {
+        pAdd.checked = false; pEdit.checked = false; pDel.checked = false; pVna.checked = true;
+      } else if (preset === 'viewer') {
+        pAdd.checked = false; pEdit.checked = false; pDel.checked = false; pVna.checked = false;
+      }
+    }
+
+    function handleVnaFeedbackPermToggle() {
+      const pVna = document.getElementById('perm-vnaFeedback');
+      if (pVna.checked) {
+        document.getElementById('perm-add').checked = false;
+        document.getElementById('perm-edit').checked = false;
+        document.getElementById('perm-delete').checked = false;
+        document.getElementById('um-preset').value = 'vna_feedback';
+      } else {
+        document.getElementById('um-preset').value = 'custom';
+      }
+    }
+
+    function handlePermToggle() {
+      const pAdd = document.getElementById('perm-add').checked;
+      const pEdit = document.getElementById('perm-edit').checked;
+      const pDel = document.getElementById('perm-delete').checked;
+      if (pAdd || pEdit || pDel) {
+        document.getElementById('perm-vnaFeedback').checked = false;
+      }
+      document.getElementById('um-preset').value = 'custom';
+    }
+
+    document.getElementById('user-mgmt-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.currentUser?.isAdmin) return;
+
+      const editUsername = document.getElementById('edit-user-username').value;
+      const username = document.getElementById('um-username').value.trim().toLowerCase();
+      const fullName = document.getElementById('um-fullname').value.trim();
+
+      const permissions = {
+        view: true,
+        add: document.getElementById('perm-add').checked,
+        edit: document.getElementById('perm-edit').checked,
+        delete: document.getElementById('perm-delete').checked,
+        vnaFeedback: document.getElementById('perm-vnaFeedback').checked
+      };
+
+      if (!editUsername) {
+        if (state.users.some(u => u.username === username)) {
+          showToast('Username này đã tồn tại!', 'error');
+          return;
+        }
+        const defaultHash = await hashPassword(username, '123456');
+        state.users.push({
+          username,
+          fullName,
+          passwordHash: defaultHash,
+          isAdmin: false,
+          permissions
+        });
+        addHistoryLog('TẠO USER', username, `Tạo tài khoản ${fullName} với mật khẩu mặc định 123456`);
+        showToast(`Đã tạo user "${username}" (Mật khẩu mặc định: 123456)`, 'success');
+      } else {
+        const idx = state.users.findIndex(u => u.username === editUsername);
+        if (idx !== -1) {
+          state.users[idx].fullName = fullName;
+          if (!state.users[idx].isAdmin) {
+            state.users[idx].permissions = permissions;
+          }
+          addHistoryLog('CẬP NHẬT USER', editUsername, `Cập nhật thông tin / phân quyền cho ${fullName}`);
+          showToast(`Đã cập nhật phân quyền cho "${editUsername}"`, 'success');
+        }
+      }
+
+      saveUsers();
+      resetUserForm();
+      renderUsersTable();
+    });
+
+    function editUser(username) {
+      const u = state.users.find(x => x.username === username);
+      if (!u) return;
+      document.getElementById('edit-user-username').value = u.username;
+      document.getElementById('um-username').value = u.username;
+      document.getElementById('um-username').disabled = true;
+      document.getElementById('um-fullname').value = u.fullName;
+
+      document.getElementById('perm-add').checked = u.permissions.add;
+      document.getElementById('perm-edit').checked = u.permissions.edit;
+      document.getElementById('perm-delete').checked = u.permissions.delete;
+      document.getElementById('perm-vnaFeedback').checked = u.permissions.vnaFeedback;
+      document.getElementById('um-preset').value = 'custom';
+
+      document.getElementById('user-form-title').textContent = `Chỉnh Sửa User: ${u.username}`;
+      document.getElementById('cancel-user-edit-btn').classList.remove('hidden');
+    }
+
+    function resetUserForm() {
+      document.getElementById('user-mgmt-form').reset();
+      document.getElementById('edit-user-username').value = '';
+      document.getElementById('um-username').disabled = false;
+      document.getElementById('user-form-title').textContent = 'Tạo Tài Khoản User & Thiết Lập Phân Quyền';
+      document.getElementById('cancel-user-edit-btn').classList.add('hidden');
+      applyPermissionPreset('editor');
+    }
+
+    function confirmDeleteUser(username) {
+      if (username === 'buithanhhuan') {
+        showToast('Không thể xóa tài khoản Admin gốc!', 'error');
+        return;
+      }
+      openConfirmDialog(
+        'Xóa tài khoản User',
+        `Bạn có chắc chắn muốn xóa vĩnh viễn user "${username}"?`,
+        () => {
+          state.users = state.users.filter(u => u.username !== username);
+          saveUsers();
+          renderUsersTable();
+          addHistoryLog('XÓA USER', username, `Admin đã xóa tài khoản ${username}`);
+          showToast(`Đã xóa user "${username}"`, 'info');
+        }
+      );
+    }
+
+    function openAdminResetPasswordModal(username) {
+      document.getElementById('ap-username').value = username;
+      document.getElementById('ap-display-user').textContent = username;
+      document.getElementById('ap-new-pass').value = '123456';
+      document.getElementById('admin-password-modal').classList.remove('hidden');
+    }
+
+    document.getElementById('admin-password-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = document.getElementById('ap-username').value;
+      const newPass = document.getElementById('ap-new-pass').value.trim();
+      const idx = state.users.findIndex(u => u.username === username);
+      if (idx !== -1) {
+        state.users[idx].passwordHash = await hashPassword(username, newPass);
+        saveUsers();
+        addHistoryLog('RESET PASSWORD', username, `Admin đã đặt lại mật khẩu cho ${username}`);
+        showToast(`Đã đặt lại mật khẩu cho "${username}" thành công!`, 'success');
+      }
+      closeModal('admin-password-modal');
+    });
+
+    function renderUsersTable() {
+      const tbody = document.getElementById('users-table-body');
+      tbody.innerHTML = state.users.map(u => {
+        const isRootAdmin = u.username === 'buithanhhuan';
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 font-mono font-bold text-slate-900">${escapeHtml(u.username)}</td>
+            <td class="py-2.5 px-3 font-medium text-slate-700">${escapeHtml(u.fullName)}</td>
+            <td class="py-2.5 px-3 text-xs text-slate-600">${getRoleSummaryText(u)}</td>
+            <td class="py-2.5 px-3 text-center">
+              <span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded text-[10px] font-mono">SHA-256 Encrypted</span>
+            </td>
+            <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
+              ${!isRootAdmin ? `<button onclick="editUser('${u.username}')" class="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded font-semibold">Phân quyền</button>` : ''}
+              <button onclick="openAdminResetPasswordModal('${u.username}')" class="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded font-semibold">Sửa/Reset Pass</button>
+              ${!isRootAdmin ? `<button onclick="confirmDeleteUser('${u.username}')" class="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded font-semibold">Xóa</button>` : ''}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Self Change Password
+    function openChangePasswordModal() {
+      document.getElementById('change-password-form').reset();
+      document.getElementById('change-password-modal').classList.remove('hidden');
+    }
+
+    document.getElementById('change-password-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const user = state.currentUser;
+      const oldPass = document.getElementById('cp-old').value.trim();
+      const newPass = document.getElementById('cp-new').value.trim();
+      const confirmPass = document.getElementById('cp-confirm').value.trim();
+
+      if (newPass !== confirmPass) {
+        showToast('Mật khẩu mới xác nhận không khớp!', 'error');
+        return;
+      }
+
+      const oldHash = await hashPassword(user.username, oldPass);
+      if (oldHash !== user.passwordHash) {
+        showToast('Mật khẩu hiện tại không đúng!', 'error');
+        return;
+      }
+
+      const newHash = await hashPassword(user.username, newPass);
+      const idx = state.users.findIndex(u => u.username === user.username);
+      state.users[idx].passwordHash = newHash;
+      state.currentUser.passwordHash = newHash;
+      saveUsers();
+      closeModal('change-password-modal');
+      showToast('Đổi mật khẩu cá nhân thành công!', 'success');
+    });
+
+    // =========================================================================
+    // 10. GOOGLE SHEETS SYNC INTEGRATION
+    // =========================================================================
+    function saveGoogleSheetUrl() {
+      const url = document.getElementById('gsheet-webhook-url').value.trim();
+      state.gsheetUrl = url;
+      localStorage.setItem(STORAGE_KEYS.GSHEET_URL, url);
+      updateGsheetBadge();
+      showToast(url ? 'Đã lưu liên kết Google Sheets!' : 'Đã ngắt kết nối Google Sheets.', 'success');
+    }
+
+    function updateGsheetBadge() {
+      const badge = document.getElementById('gsheet-status-badge');
+      if (state.gsheetUrl) {
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Đã kết nối Google Sheets`;
+      } else {
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> Local Storage (Chưa nối Google Sheets)`;
+      }
+    }
+
+    async function syncToGoogleSheets(manualNotify = false) {
+      if (!state.gsheetUrl) {
+        if (manualNotify) showToast('Vui lòng nhập URL Google Apps Script Web App trước!', 'error');
+        return;
+      }
+
+      const payload = {
+        action: 'SYNC_ALL',
+        records: state.records.map(r => [
+          r.id, r.downtimeDate, r.acReg, r.acType, r.station, r.duration,
+          r.service, r.request, r.note, r.vnaFeedback, r.issuedDate, r.workType, r.confirm
+        ]),
+        history: state.history.map(h => [h.timestamp, h.user, h.action, h.target, h.details])
+      };
+
+      try {
+        await fetch(state.gsheetUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (manualNotify) showToast('Đã gửi lệnh đồng bộ dữ liệu lên Google Sheets!', 'success');
+      } catch (err) {
+        if (manualNotify) showToast('Lỗi kết nối tới Google Sheets: ' + err.message, 'error');
+      }
+    }
+
+    async function pullFromGoogleSheets() {
+      if (!state.gsheetUrl) {
+        showToast('Vui lòng nhập URL Google Apps Script Web App trước!', 'error');
+        return;
+      }
+      try {
+        const res = await fetch(state.gsheetUrl);
+        const json = await res.json();
+        if (json.status === 'success' && Array.isArray(json.data) && json.data.length > 1) {
+          const rows = json.data.slice(1);
+          state.records = rows.map(r => ({
+            id: r[0] || 'REQ-' + Math.random(),
+            downtimeDate: String(r[1] || ''),
+            acReg: String(r[2] || ''),
+            acType: String(r[3] || 'A32X'),
+            station: String(r[4] || ''),
+            duration: String(r[5] || '0.00'),
+            service: String(r[6] || 'LINE'),
+            request: String(r[7] || ''),
+            note: String(r[8] || ''),
+            vnaFeedback: String(r[9] || ''),
+            issuedDate: String(r[10] || ''),
+            workType: String(r[11] || 'ADD'),
+            confirm: String(r[12] || 'No')
+          }));
+          localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(state.records));
+          renderRecordsTable();
+          showToast(`Đã tải về ${state.records.length} bản ghi từ Google Sheets!`, 'success');
+        } else {
+          showToast('Google Sheets chưa có dữ liệu hoặc sai định dạng.', 'info');
+        }
+      } catch (err) {
+        showToast('Không thể đọc dữ liệu từ Google Sheets. Hãy kiểm tra quyền truy cập "Anyone".', 'error');
+      }
+    }
+
+    function copyAppsScriptCode() {
+      const textarea = document.getElementById('apps-script-code');
+      textarea.select();
+      document.execCommand('copy');
+      showToast('Đã copy mã Google Apps Script!', 'success');
+    }
+
+    // =========================================================================
+    // 11. UI NAVIGATION, MODALS & TOAST HELPERS
+    // =========================================================================
+    function switchTab(tabName) {
+      ['requests', 'history', 'users', 'gsheets'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.add('hidden');
+        const btn = document.getElementById(`tab-btn-${t}`);
+        btn.classList.remove('border-amber-400', 'text-white', 'font-semibold');
+        btn.classList.add('border-transparent', 'text-sky-200', 'font-medium');
+      });
+
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+      const activeBtn = document.getElementById(`tab-btn-${tabName}`);
+      activeBtn.classList.remove('border-transparent', 'text-sky-200', 'font-medium');
+      activeBtn.classList.add('border-amber-400', 'text-white', 'font-semibold');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function openConfirmDialog(title, msg, onConfirm) {
+      document.getElementById('confirm-dialog-title').textContent = title;
+      document.getElementById('confirm-dialog-msg').textContent = msg;
+      const okBtn = document.getElementById('confirm-dialog-ok');
+      const newOkBtn = okBtn.cloneNode(true);
+      okBtn.parentNode.replaceChild(newOkBtn, okBtn);
+      newOkBtn.addEventListener('click', () => {
+        closeModal('confirm-dialog-modal');
+        onConfirm();
+      });
+      document.getElementById('confirm-dialog-modal').classList.remove('hidden');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-700 text-white border-emerald-500',
+        error: 'bg-rose-700 text-white border-rose-500',
+        info: 'bg-slate-800 text-white border-slate-600'
+      };
+      toast.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-lg shadow-lg border text-xs font-medium pointer-events-auto transition-all duration-300 transform translate-y-0`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // Boot Application immediately
+    initPromise = initApp();
+  </script>
+</body>
+</html>
+
+
