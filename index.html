@@ -1021,7 +1021,7 @@ function updateSheet(ss, name, headers, rows) {
       state.history = savedHistory ? JSON.parse(savedHistory) : [];
 
       // Load Google Sheet URL
-      state.gsheetUrl = localStorage.getItem(STORAGE_KEYS.GSHEET_URL) || '';
+      state.gsheetUrl = localStorage.getItem(STORAGE_KEYS.GSHEET_URL) || 'https://script.google.com/macros/s/AKfycbzZ1gHcd1vtypvQhTPdRgxFBfFE7WVH0zpSHKZBJnDuLTOE6qkm-OiOVqMl4iWXeYjc/exec';
       document.getElementById('gsheet-webhook-url').value = state.gsheetUrl;
       updateGsheetBadge();
 
