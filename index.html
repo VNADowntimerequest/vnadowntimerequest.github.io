@@ -149,7 +149,7 @@
             <span>Quản lý User & Phân quyền</span>
           </button>
           <button onclick="switchTab('gsheets')" id="tab-btn-gsheets"
-            class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-sky-200 hover:text-white whitespace-nowrap flex items-center gap-1.5">
+            class="tab-btn hidden px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-sky-200 hover:text-white whitespace-nowrap flex items-center gap-1.5">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"></path></svg>
             <span>Kết nối Google Sheets</span>
           </button>
@@ -567,7 +567,7 @@
       </section>
 
       <!-- ========================================================= -->
-      <!-- TAB 4: GOOGLE SHEETS INTEGRATION SETUP                    -->
+      <!-- TAB 4: GOOGLE SHEETS INTEGRATION SETUP (ADMIN ONLY)       -->
       <!-- ========================================================= -->
       <section id="tab-gsheets" class="hidden space-y-4">
         <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 space-y-4">
@@ -818,7 +818,6 @@ function updateSheet(ss, name, headers, rows) {
       return sha256PureJs(payload);
     }
 
-    // Pure JS SHA-256 implementation (works identically in all iframes, HTTP, HTTPS, Android/iOS WebViews)
     function sha256PureJs(ascii) {
       function rightRotate(value, amount) {
         return (value >>> amount) | (value << (32 - amount));
@@ -1151,12 +1150,16 @@ function updateSheet(ss, name, headers, rows) {
       document.getElementById('current-user-fullname').textContent = `${user.fullName} (@${user.username})`;
       document.getElementById('current-user-role-badge').textContent = getRoleSummaryText(user);
 
+      // Admin-only tabs visibility (Quản lý User & Kết nối Google Sheets)
       if (user.isAdmin) {
         document.getElementById('tab-btn-users').classList.remove('hidden');
+        document.getElementById('tab-btn-gsheets').classList.remove('hidden');
       } else {
         document.getElementById('tab-btn-users').classList.add('hidden');
+        document.getElementById('tab-btn-gsheets').classList.add('hidden');
       }
 
+      switchTab('requests');
       document.getElementById('history-count-badge').textContent = state.history.length;
       applyFormPermissions();
       resetRecordForm();
@@ -1928,9 +1931,10 @@ function updateSheet(ss, name, headers, rows) {
     });
 
     // =========================================================================
-    // 10. GOOGLE SHEETS SYNC INTEGRATION
+    // 10. GOOGLE SHEETS SYNC INTEGRATION (ADMIN ONLY)
     // =========================================================================
     function saveGoogleSheetUrl() {
+      if (!state.currentUser?.isAdmin) return;
       const url = document.getElementById('gsheet-webhook-url').value.trim();
       state.gsheetUrl = url;
       localStorage.setItem(STORAGE_KEYS.GSHEET_URL, url);
@@ -1976,6 +1980,7 @@ function updateSheet(ss, name, headers, rows) {
     }
 
     async function pullFromGoogleSheets() {
+      if (!state.currentUser?.isAdmin) return;
       if (!state.gsheetUrl) {
         showToast('Vui lòng nhập URL Google Apps Script Web App trước!', 'error');
         return;
@@ -2022,6 +2027,11 @@ function updateSheet(ss, name, headers, rows) {
     // 11. UI NAVIGATION, MODALS & TOAST HELPERS
     // =========================================================================
     function switchTab(tabName) {
+      // Prevent non-admin users from accessing admin-only tabs
+      if ((tabName === 'users' || tabName === 'gsheets') && !state.currentUser?.isAdmin) {
+        return;
+      }
+
       ['requests', 'history', 'users', 'gsheets'].forEach(t => {
         document.getElementById(`tab-${t}`).classList.add('hidden');
         const btn = document.getElementById(`tab-btn-${t}`);
