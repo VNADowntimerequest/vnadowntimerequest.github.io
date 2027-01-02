@@ -1021,7 +1021,7 @@ function updateSheet(ss, name, headers, rows) {
       state.history = savedHistory ? JSON.parse(savedHistory) : [];
 
       // Load Google Sheet URL
-      state.gsheetUrl = localStorage.getItem(STORAGE_KEYS.GSHEET_URL) || 'https://script.google.com/macros/s/AKfycbwHRpBAptHA_RjAPuXZVHUIitWqG3Lah9EUtAciXus-uSZjM5UFlJS6KXdjxJjz51DLsg/exec';
+      state.gsheetUrl = localStorage.getItem(STORAGE_KEYS.GSHEET_URL) || '';
       document.getElementById('gsheet-webhook-url').value = state.gsheetUrl;
       updateGsheetBadge();
 
@@ -1032,7 +1032,6 @@ function updateSheet(ss, name, headers, rows) {
         if (user) {
           loginSuccess(user);
         }
-        pullFromGoogleSheets();
       }
     }
 
